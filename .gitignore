@@ -1,0 +1,9 @@
+# Working notes of the design, kept on the author's computer
+PRODUCT.md
+DESIGN.md
+.impeccable/
+
+node_modules/
+.DS_Store
+Thumbs.db
+desktop.ini
