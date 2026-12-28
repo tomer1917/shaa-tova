@@ -27,5 +27,5 @@ export async function share(bytes, name, type) {
   }
 }
 
-/** Letters that no phone or computer allows in a file name are left out. */
-export const fileName = (...parts) => parts.map(p => String(p ?? '').replace(/[\\/:*?"<>|\u0000-\u001f\u200e\u200f\u202a-\u202e\u2066-\u2069]/g, '').trim()).filter(Boolean).join(' ').replace(/\s+/g, '-').slice(0, 90);
+/** Letters that no phone or computer allows in a file name are left out, and no part pushes out the ones after it. */
+export const fileName = (...parts) => parts.map(p => [...String(p ?? '')].slice(0, 40).join('').replace(/[\\/:*?"<>|\u0000-\u001f\u200e\u200f\u202a-\u202e\u2066-\u2069]/g, '').trim()).filter(Boolean).join(' ').replace(/\s+/g, '-');

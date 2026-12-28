@@ -1,14 +1,14 @@
 // Every report by month, with subtotals that add up to the count on the main screen.
 import { h } from './ui.js';
-import { totals, num, academicPhrase, monthName, toAcademic, toMinutes } from './hours.js';
+import { totals, num, academicPhrase, reportCount, monthName, toAcademic, toMinutes } from './hours.js';
 import { sortReports } from './store.js';
 import { fishByReport, reportRow } from './home.js';
+import { tabBar } from './dropbar.js';
 
 const sum = list => toAcademic(list.reduce((s, r) => s + toMinutes(r.hours), 0));
-const reportCount = n => (n === 1 ? 'דיווח אחד' : `${num(n)} דיווחים`);
 
 export function historyView(app) {
-  const { state } = app.store, t = totals(state), species = fishByReport(state), months = new Map(), undated = [];
+  const state = app.store.counter, t = totals(state), species = fishByReport(state), months = new Map(), undated = [];
   for (const r of sortReports(state.reports)) {
     if (!r.date) { undated.push(r); continue; }
     const key = r.date.slice(0, 7);
@@ -20,7 +20,7 @@ export function historyView(app) {
 
   const empty = !state.reports.length;
   const el = h('section', { class: 'leaf history' },
-    h('header', { class: 'bar' }, h('h1', { tabindex: -1 }, 'היסטוריה')),
+    tabBar(app, 'היסטוריה'),
     empty
       ? h('div', { class: 'nothing' }, h('p', { class: 'lead' }, 'כאן יופיעו כל הדיווחים, לפי חודשים. לחיצה על דיווח תפתח אותו לעריכה.'),
         h('button', { type: 'button', class: 'cta', onclick: () => app.go('report') }, 'דיווח חדש'))

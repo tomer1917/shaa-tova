@@ -105,7 +105,11 @@ export async function buildPdf(state, reports, { name = '', now = new Date(), fo
   y = 58;
   right('דוח שעות התנדבות', heavy, 26, R, y);
   left(`הופק ב־${slashDate(isoDay(now))}`, plain, 10, M, y, SOFT);
-  if (name) for (const l of wrap(name, heavy, 15, FULL, pen).slice(0, 2)) { y += 24; put(l, R - l.w, y); }
+  for (const [label, value] of [['שם', name], ['התנדבות', state.name]].filter(([, v]) => v)) {
+    y += 23;
+    const w = right(`${label}:`, plain, 14, R, y, SOFT) + 6;
+    wrap(value, heavy, 14, FULL - w, pen).slice(0, 2).forEach((l, i) => { if (i) y += 18; put(l, R - w - l.w, y); });
+  }
   y += 20;
   fill(YELLOW, M, y, FULL, 66);
   const big = right(num(t.done), heavy, 40, R - 16, y + 47);
@@ -173,12 +177,16 @@ export async function buildPdf(state, reports, { name = '', now = new Date(), fo
     y += 24;
   });
 
+  // Later pages say whose hours these are and where. What does not fit is shortened, the longer name first.
+  const about = [name, state.name].filter(Boolean).map(x => Array.from(x)), full = about.map(x => x.length);
+  const whose = () => one(about.map((x, i) => x.join('').trimEnd() + (x.length < full[i] ? '…' : '')).join(' · '), plain, 8.5);
+  while (about.length && whose().w > 250) about.reduce((a, b) => (b.length > a.length ? b : a)).pop();
   pages.forEach((p, i) => {
     ops = p;
     const l = one(`עמוד ${i + 1} מתוך ${pages.length}`, plain, 8.5);
     put(l, M, H - 28, SOFT);
     right('הופק באפליקציה ״בשעה טובה״', plain, 8.5, R, H - 28, SOFT);
-    if (i && name) { const n = wrap(name, plain, 8.5, 200, pen)[0]; put(n, (W - n.w) / 2, H - 28, SOFT); }
+    if (i && about.length) { const n = whose(); put(n, (W - n.w) / 2, H - 28, SOFT); }
   });
 
   // ---------- file ----------
@@ -213,7 +221,7 @@ export async function buildPdf(state, reports, { name = '', now = new Date(), fo
   const kids = bodies.map(b => add(`<</Type /Page /Parent ${tree} 0 R /MediaBox [0 0 ${W} ${H}] /Resources ${res} 0 R /Contents ${b} 0 R>>`));
   add(`<</Type /Pages /Kids [${kids.map(k => `${k} 0 R`).join(' ')}] /Count ${kids.length}>>`);
   const root = add(`<</Type /Catalog /Pages ${tree} 0 R /Lang (he-IL) /ViewerPreferences <</Direction /R2L /DisplayDocTitle true>>>>`);
-  const p2 = v => String(v).padStart(2, '0'), title = `דוח שעות התנדבות${name ? ` - ${name}` : ''}`;
+  const p2 = v => String(v).padStart(2, '0'), title = ['דוח שעות התנדבות', state.name, name].filter(Boolean).join(' - ');
   const info = add(`<</Title <FEFF${utf16(title)}> /Creator <FEFF${utf16('בשעה טובה')}> /CreationDate (D:${now.getUTCFullYear()}${p2(now.getUTCMonth() + 1)}${p2(now.getUTCDate())}${p2(now.getUTCHours())}${p2(now.getUTCMinutes())}${p2(now.getUTCSeconds())}Z)>>`);
 
   const parts = [Uint8Array.of(...bytes('%PDF-1.7\n%'), 0xe2, 0xe3, 0xcf, 0xd3, 10)], offsets = [];

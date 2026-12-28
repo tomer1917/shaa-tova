@@ -93,12 +93,12 @@ export class Tank {
   /** Without animation, the fish still have to find their places. */
   rest() { for (let i = 0; i < 60; i++) this.step(0.05); this.draw(); }
 
-  start() { if (this.still) { this.rest(); return; } if (!this.running) { this.running = true; this.last = 0; requestAnimationFrame(this.frame); } }
-  stop() { this.running = false; }
+  start() { if (this.still) { this.rest(); return; } if (!this.running) { this.running = true; this.last = 0; this.loop = requestAnimationFrame(this.frame); } }
+  stop() { this.running = false; cancelAnimationFrame(this.loop); }
 
   frame(now) {
     if (!this.running) return;
-    requestAnimationFrame(this.frame);
+    this.loop = requestAnimationFrame(this.frame);
     if (!this.visible || document.hidden) { this.last = 0; return; }
     if (!this.last) { this.last = now; return; }
     const dt = (now - this.last) / 1000;

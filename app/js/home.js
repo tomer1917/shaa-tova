@@ -4,6 +4,7 @@ import { totals, num, academicPhrase, durationPhrase, longDate } from './hours.j
 import { sortReports } from './store.js';
 import { levelMarks, levelOf, population, fishSvg } from './fish.js';
 import { canSuggestInstall, isInAppBrowser, isIOS } from './platform.js';
+import { tabBar } from './dropbar.js';
 
 /** Rough width of a number in ems of the heavy face, so any count fits the row. */
 const ems = text => [...text].reduce((w, c) => w + (/\d/.test(c) ? 0.55 : 0.26), 0);
@@ -42,14 +43,17 @@ function watchSeen(app, row, id) {
   const eye = new IntersectionObserver(([e]) => {
     if (!e.isIntersecting || document.querySelector('.pour')) return;
     eye.disconnect();
-    setTimeout(() => { app.lit.delete(id); row.classList.add('is-seen'); row.classList.remove('is-lit'); }, 2600);
+    setTimeout(() => {
+      if (!row.isConnected) return;                   // left before it was read, so the next row for this report stays lit
+      app.lit.delete(id); row.classList.add('is-seen'); row.classList.remove('is-lit');
+    }, 2600);
   }, { threshold: 0.6 });
   eye.observe(row);
   app.watchers = [...(app.watchers ?? []), () => { eye.unobserve(row); eye.observe(row); }];
 }
 
 export function home(app, { holdBack } = {}) {
-  const state = app.store.state, hold = app.holdBack ?? holdBack ?? null;
+  const state = app.store.counter, hold = app.holdBack ?? holdBack ?? null;
   const shown = hold ? { ...state, reports: state.reports.filter(r => r.id !== hold) } : state;
   const t = totals(shown), latest = sortReports(state.reports).slice(0, 3), species = fishByReport(state), next = nextFishLine(t, state);
   // The newest entries belong on the main screen even when their date is older.
@@ -57,8 +61,7 @@ export function home(app, { holdBack } = {}) {
 
   const slot = h('div', { class: 'tank-slot' }, app.tank.el);
   const el = h('section', { class: 'leaf' },
-    h('header', { class: 'bar' }, h('h1', { tabindex: -1 }, 'בשעה טובה'),
-      h('button', { type: 'button', class: 'icon-btn', 'aria-label': 'הגדרות', onclick: () => app.go('settings') }, icon('settings', 26))),
+    tabBar(app, 'בשעה טובה', h('button', { type: 'button', class: 'icon-btn', 'aria-label': 'הגדרות', onclick: () => app.go('settings') }, icon('settings', 26))),
     h('div', { class: 'count' }, h('div', { class: 'count-row' }, bigCount(num(t.done)),
       h('p', { class: 'count-of' }, 'מתוך ', num(state.goal), h('br'), 'שעות אקדמיות'))),
     slot,
@@ -71,7 +74,8 @@ export function home(app, { holdBack } = {}) {
       latest.length ? h('ul', {}, latest.map(r => reportRow(app, r, species.get(r.id))))
         : h('p', { class: 'empty' }, 'עוד אין דיווחים. הדיווח הראשון ימזוג לאקווריום כוס מים, ואיתה דג.')));
 
-  return { el, board: 'home', tabs: true, live: true, slot, shown() { app.tank.tank.dress('day'); app.tank.tank.resize(); app.tank.show(state, { holdBack: hold }); }, leave() { app.tank.tank.stop(); app.watchers = []; } };
+  const { switching } = app;
+  return { el, board: 'home', tabs: true, live: true, slot, shown() { app.tank.tank.dress('day'); app.tank.tank.resize(); if (switching) { app.tank.glide(state); app.tank.tank.start(); } else app.tank.show(state, { holdBack: hold }); }, leave() { app.tank.tank.stop(); app.watchers = []; } };
 }
 
 function installBanner(app) {

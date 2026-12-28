@@ -20,10 +20,10 @@ function kind(c) {
   return 'L';
 }
 
-/** Direction of the first strong letter, or the fallback. */
+/** Direction of a paragraph. One Hebrew letter is enough for right to left, so a Latin word at the start does not turn the line around. */
 export function baseOf(cps, fallback = 'rtl') {
-  for (const c of cps) { const k = kind(c); if (k === 'L') return 'ltr'; if (k === 'R') return 'rtl'; }
-  return fallback;
+  const kinds = cps.map(kind);
+  return kinds.includes('R') ? 'rtl' : kinds.includes('L') ? 'ltr' : fallback;
 }
 
 /** An embedding level for every character of one paragraph. */

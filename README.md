@@ -4,9 +4,10 @@ A small web app that counts volunteering hours toward a goal, in academic hours 
 
 **https://tomer1917.github.io/shaa-tova/**
 
-- Report in academic hours, in regular hours, or from a start time to an end time. The app converts and asks how to round.
+- Report in academic hours, in regular hours, or from a start time to an end time on a 24-hour clock. The app converts and asks how to round.
+- Count several volunteerings side by side, each with its own name, goal, aquarium and history. A drop bar beside the title switches between them.
 - Every report can be viewed, edited and deleted, with an optional date, place, subject and notes.
-- Export to PDF and Excel, ready to hand in.
+- Export each volunteering to PDF and Excel, ready to hand in.
 - Works on iPhone and Android, in the browser or from the home screen, also without a connection.
 - Nothing is collected. The hours stay in the browser of the phone they were typed on. There is no account and no server.
 

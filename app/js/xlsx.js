@@ -59,7 +59,7 @@ const colName = i => String.fromCharCode(65 + i);
 const two = n => Math.round(n * 100) / 100;
 
 // Style ids match the order of <cellXfs> below.
-const S = { plain: 0, title: 1, label: 2, value: 3, head: 4, cell: 5, date: 6, time: 7, span: 8, hours: 9, wrap: 10, totalLabel: 11, totalHours: 12, big: 13, center: 14, longHours: 15 };
+const S = { plain: 0, title: 1, label: 2, value: 3, head: 4, cell: 5, date: 6, time: 7, span: 8, hours: 9, wrap: 10, totalLabel: 11, totalHours: 12, big: 13, center: 14, longHours: 15, name: 16 };
 
 const STYLES = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">
@@ -68,7 +68,7 @@ const STYLES = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <fills count="5"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FF1B1B1B"/><bgColor indexed="64"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFF5C400"/><bgColor indexed="64"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFFAF5DE"/><bgColor indexed="64"/></patternFill></fill></fills>
 <borders count="3"><border><left/><right/><top/><bottom/><diagonal/></border><border><left/><right/><top/><bottom style="thin"><color rgb="FFDDD5B0"/></bottom><diagonal/></border><border><left/><right/><top style="medium"><color rgb="FF1B1B1B"/></top><bottom/><diagonal/></border></borders>
 <cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>
-<cellXfs count="16">
+<cellXfs count="17">
 <xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>
 <xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1" applyAlignment="1"><alignment horizontal="right" vertical="center" readingOrder="2"/></xf>
 <xf numFmtId="0" fontId="0" fillId="4" borderId="0" xfId="0" applyFill="1" applyAlignment="1"><alignment horizontal="right" vertical="center" readingOrder="2"/></xf>
@@ -85,6 +85,7 @@ const STYLES = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <xf numFmtId="0" fontId="4" fillId="3" borderId="0" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1" applyAlignment="1"><alignment horizontal="right" vertical="center" readingOrder="2"/></xf>
 <xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="top" readingOrder="2"/></xf>
 <xf numFmtId="2" fontId="2" fillId="0" borderId="1" xfId="0" applyNumberFormat="1" applyFont="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="top"/></xf>
+<xf numFmtId="0" fontId="2" fillId="4" borderId="0" xfId="0" applyFont="1" applyFill="1" applyAlignment="1"><alignment horizontal="right" vertical="center" wrapText="1" readingOrder="2"/></xf>
 </cellXfs>
 <cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles>
 </styleSheet>`;
@@ -97,7 +98,7 @@ const COLUMNS = [
 ];
 const HOURS_COL = 5;
 
-/** @param {object} state the saved state @param {Array} reports oldest first */
+/** @param {object} state one volunteering @param {Array} reports oldest first */
 export function buildXlsx(state, reports, { name = '', now = new Date() } = {}) {
   const strings = [], index = new Map();
   let uses = 0;
@@ -113,7 +114,7 @@ export function buildXlsx(state, reports, { name = '', now = new Date() } = {}) 
 
   const t = totals(state);
   const summary = [
-    ...(name ? [['שם', name]] : []),
+    ...[['שם', name], ['התנדבות', state.name]].filter(([, value]) => value),
     ['הופק בתאריך', slashDate(isoDay(now))],
     ['יעד (שעות אקדמיות)', state.goal],
     ['נצברו לפני הדיווחים', state.initial],
@@ -127,11 +128,12 @@ export function buildXlsx(state, reports, { name = '', now = new Date() } = {}) 
   merges.push('A1:F1');
   let r = 2;
   const line = (label, value, style, formula) => {
-    row(r, [cell(r, 0, label, S.label), cell(r, 1, null, S.label), cell(r, 2, value, style, formula), cell(r, 3, null, style)], 19);
-    merges.push(`A${r}:B${r}`, `C${r}:D${r}`);
+    const lines = typeof value === 'string' ? Math.ceil(value.length / 34) : 1;
+    row(r, [cell(r, 0, label, S.label), cell(r, 1, null, S.label), cell(r, 2, value, style, formula), ...[3, 4, 5].map(c => cell(r, c, null, style))], 4 + lines * 15);
+    merges.push(`A${r}:B${r}`, `C${r}:F${r}`);
     r++;
   };
-  summary.forEach(([label, value]) => line(label, value, S.value));
+  summary.forEach(([label, value]) => line(label, value, typeof value === 'string' ? S.name : S.value));
   line('סך הדיווחים', two(t.reported), S.value, sumRef);
   line('סה״כ שעות אקדמיות', two(t.done), S.big, `ROUND(C${initialRow}+${sumRef},2)`);
   line('נותרו עד היעד', two(t.left), S.value, `MAX(0,ROUND(C${goalRow}-C${r - 1},2))`);
@@ -168,7 +170,7 @@ export function buildXlsx(state, reports, { name = '', now = new Date() } = {}) 
   return zip([
     ['[Content_Types].xml', `${X}<Types xmlns="${P}/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="${M}.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="${M}.worksheet+xml"/><Override PartName="/xl/styles.xml" ContentType="${M}.styles+xml"/><Override PartName="/xl/sharedStrings.xml" ContentType="${M}.sharedStrings+xml"/><Override PartName="/docProps/core.xml" ContentType="application/vnd.openxmlformats-package.core-properties+xml"/></Types>`],
     ['_rels/.rels', `${X}<Relationships xmlns="${P}/relationships"><Relationship Id="rId1" Type="${R}/officeDocument" Target="xl/workbook.xml"/><Relationship Id="rId2" Type="${P}/relationships/metadata/core-properties" Target="docProps/core.xml"/></Relationships>`],
-    ['docProps/core.xml', `${X}<cp:coreProperties xmlns:cp="${P}/metadata/core-properties" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:dcterms="http://purl.org/dc/terms/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"><dc:title>${xml('דוח שעות התנדבות')}</dc:title><dc:creator>${xml(name || 'בשעה טובה')}</dc:creator><dc:language>he-IL</dc:language><dcterms:created xsi:type="dcterms:W3CDTF">${stampIso}</dcterms:created></cp:coreProperties>`],
+    ['docProps/core.xml', `${X}<cp:coreProperties xmlns:cp="${P}/metadata/core-properties" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:dcterms="http://purl.org/dc/terms/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"><dc:title>${xml(['דוח שעות התנדבות', state.name].filter(Boolean).join(' - '))}</dc:title><dc:creator>${xml(name || 'בשעה טובה')}</dc:creator><dc:language>he-IL</dc:language><dcterms:created xsi:type="dcterms:W3CDTF">${stampIso}</dcterms:created></cp:coreProperties>`],
     ['xl/workbook.xml', `${X}<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="${R}"><bookViews><workbookView xWindow="0" yWindow="0" windowWidth="24000" windowHeight="12000"/></bookViews><sheets><sheet name="דיווחים" sheetId="1" r:id="rId1"/></sheets>${filter}<calcPr calcId="191029" fullCalcOnLoad="1"/></workbook>`],
     ['xl/_rels/workbook.xml.rels', `${X}<Relationships xmlns="${P}/relationships"><Relationship Id="rId1" Type="${R}/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="${R}/styles" Target="styles.xml"/><Relationship Id="rId3" Type="${R}/sharedStrings" Target="sharedStrings.xml"/></Relationships>`],
     ['xl/styles.xml', STYLES],

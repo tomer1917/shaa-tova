@@ -1,7 +1,7 @@
 // Keeps the whole app on the phone, so it opens without a connection.
 // `node tools/stamp.mjs` rewrites the next two lines whenever a file changes.
-const VERSION = '935e11caad';
-const FILES = ["./","css/app.css","fonts/heebo-bold.ttf","fonts/heebo-regular.ttf","fonts/heebo.woff2","icons/apple-touch-icon.png","icons/icon-192.png","icons/icon-512.png","icons/icon-maskable-512.png","icons/icon.svg","js/bidi.js","js/export.js","js/files.js","js/fish.js","js/history.js","js/home.js","js/hours.js","js/install.js","js/main.js","js/pdf.js","js/platform.js","js/pour.js","js/report.js","js/settings.js","js/store.js","js/tank.js","js/tankview.js","js/ui.js","js/welcome.js","js/xlsx.js","manifest.webmanifest"];
+const VERSION = '8a4249c5c6';
+const FILES = ["./","css/app.css","fonts/heebo-bold.ttf","fonts/heebo-regular.ttf","fonts/heebo.woff2","icons/apple-touch-icon.png","icons/icon-192.png","icons/icon-512.png","icons/icon-maskable-512.png","icons/icon.svg","js/backup.js","js/bidi.js","js/dropbar.js","js/export.js","js/files.js","js/fish.js","js/history.js","js/home.js","js/hours.js","js/install.js","js/main.js","js/pdf.js","js/platform.js","js/pour.js","js/report.js","js/settings.js","js/store.js","js/tank.js","js/tankview.js","js/timefield.js","js/ui.js","js/welcome.js","js/xlsx.js","manifest.webmanifest"];
 
 const PREFIX = 'shaa-tova-', CACHE = PREFIX + VERSION;
 
@@ -17,11 +17,16 @@ self.addEventListener('install', e => e.waitUntil((async () => {
 
 self.addEventListener('activate', e => e.waitUntil((async () => {
   // Other sites can live on the same address, so only this app's own old copies are removed.
-  for (const k of await caches.keys()) if (k.startsWith(PREFIX) && k !== CACHE) await caches.delete(k);
+  const old = (await caches.keys()).filter(k => k.startsWith(PREFIX) && k !== CACHE);
+  await Promise.all(old.map(k => caches.delete(k)));
   await self.clients.claim();
+  // The window that asked for the update starts over by itself. Any other one still runs the version before, which
+  // may not understand what this version saves, so it starts over too.
+  if (old.length) for (const w of await self.clients.matchAll({ type: 'window' })) if (w.id !== asked) w.navigate?.(w.url).catch(() => {});
 })()));
 
-self.addEventListener('message', e => { if (e.data === 'activate') self.skipWaiting(); });
+let asked = '';
+self.addEventListener('message', e => { if (e.data === 'activate') { asked = e.source?.id ?? ''; self.skipWaiting(); } });
 
 self.addEventListener('fetch', e => {
   const { request } = e, url = new URL(request.url);

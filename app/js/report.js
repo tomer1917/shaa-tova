@@ -1,7 +1,8 @@
-// Reporting a session: when, how long, how to round, and a few optional details.
-import { h, icon, toast } from './ui.js';
+// Reporting a session: for which volunteering, when, how long, how to round, and a few optional details.
+import { h, icon, toast, dirDefault, named } from './ui.js';
 import { evaluate, roundingOptions, totals, num, academicPhrase, durationPhrase, longDate, isoDay, shiftDay, parseNumber, crossesMidnight, parseTime, toMinutes, windowMinutes } from './hours.js';
 import { recentValues, LIMITS } from './store.js';
+import { timeField } from './timefield.js';
 import { pour } from './pour.js';
 
 let serial = 0;
@@ -25,10 +26,18 @@ function fromReport(r) {
 }
 
 export function report(app, { id } = {}) {
-  const state = app.store.state, old = id ? state.reports.find(r => r.id === id) : null;
+  const { store } = app, origin = id ? store.holder(id) : store.counter, old = id ? origin?.reports.find(r => r.id === id) : null;
   if (id && !old) { queueMicrotask(() => app.back()); return { el: h('section', { class: 'leaf' }), board: 'report' }; }
-  const form = old ? fromReport(old) : blank(state.prefs), first = { ...form };
+  const form = old ? fromReport(old) : blank(store.state.prefs), first = { ...form };
   let tried = false;
+
+  // ---------- which volunteering ----------
+  // The report keeps to the one chosen here, whatever is on show elsewhere by the time it is saved.
+  let chosen = origin.id;
+  const into = () => store.find(chosen) ?? store.counter, others = () => into().reports.filter(r => r.id !== old?.id);
+  const whichName = uid('which'), { counters } = store.state;
+  const which = counters.length > 1 && h('fieldset', { class: 'part' }, h('legend', {}, 'לאיזו התנדבות?'),
+    h('div', { class: 'chips' }, counters.map(c => radio(whichName, c.id, c.id === chosen, 'chip', () => { chosen = c.id; suggestions.forEach(fill => fill()); refresh(); }, c.name))));
 
   // ---------- when ----------
   const dateInput = h('input', { class: 'input', type: 'date', value: form.date, 'aria-label': 'תאריך', oninput: () => { form.date = dateInput.value; refresh(); } });
@@ -52,8 +61,8 @@ export function report(app, { id } = {}) {
     if (dir < 0 && m <= 0 && hr >= 1) { hours.set(String(Math.ceil(hr) - 1)); return '45'; }
     return null;
   } });
-  const start = timeField('משעה', form.start, v => { form.start = v; refresh(); });
-  const end = timeField('עד שעה', form.end, v => { form.end = v; refresh(); });
+  const start = timeField({ label: 'משעה', value: form.start, hint: '16:00', onInput: v => { form.start = v; refresh(); }, onFull: () => { if (!form.end) end.input.focus(); } });
+  const end = timeField({ label: 'עד שעה', value: form.end, hint: '17:30', onInput: v => { form.end = v; refresh(); } });
   const result = h('p', { class: 'note', 'aria-live': 'polite' });
   const panels = {
     academic: h('div', { class: 'panel' }, academic.el, h('p', { class: 'stepper-unit' }, 'שעות אקדמיות')),
@@ -74,6 +83,7 @@ export function report(app, { id } = {}) {
   const rounding = h('fieldset', { class: 'part' }, h('legend', {}, 'איך לעגל?'), h('div', { class: 'rounds' }, rounds.map(r => r.el)));
 
   // ---------- details ----------
+  const suggestions = [];
   const details = h('fieldset', { class: 'part' }, h('legend', {}, 'פרטים על המפגש ', h('small', {}, '(לא חובה)')),
     textField({ label: 'מקום', key: 'place', hint: 'למשל: ספריית הקהילה' }), textField({ label: 'הנושא שנלמד', key: 'subject', hint: 'למשל: שברים' }),
     textField({ label: 'הערות', key: 'notes', hint: 'כל מה שכדאי לזכור', long: true }));
@@ -83,9 +93,14 @@ export function report(app, { id } = {}) {
     const input = h(long ? 'textarea' : 'input', { id: fieldId, class: 'input', type: long ? null : 'text', maxlength: LIMITS[key], placeholder: hint, autocomplete: 'off', autocapitalize: 'off', enterkeyhint: long ? null : 'done', value: form[key], dir: 'auto',
       oninput: () => { form[key] = input.value; dirDefault(input); }, onkeydown: e => { if (!long && e.key === 'Enter') { e.preventDefault(); input.blur(); } } });
     dirDefault(input);
-    const recent = long ? [] : recentValues(state.reports.filter(r => r !== old), key).filter(v => v !== form[key]);
-    return h('div', { class: 'field' }, h('label', { class: 'field-label', for: fieldId }, label), input,
-      recent.length ? h('div', { class: 'field-chips', role: 'group', 'aria-label': `${label}: מדיווחים קודמים` }, recent.map(v => h('button', { type: 'button', class: 'chip chip-small', onclick: () => { input.value = form[key] = v; dirDefault(input); } }, v))) : null);
+    const recent = h('div', { class: 'field-chips', role: 'group', 'aria-label': `${label}: מדיווחים קודמים` });
+    const fill = () => {
+      const values = recentValues(others(), key).filter(v => v !== form[key]);
+      recent.hidden = !values.length;
+      recent.replaceChildren(...values.map(v => h('button', { type: 'button', class: 'chip chip-small', onclick: () => { input.value = form[key] = v; dirDefault(input); } }, v)));
+    };
+    if (!long) { suggestions.push(fill); fill(); }
+    return h('div', { class: 'field' }, h('label', { class: 'field-label', for: fieldId }, label), input, !long && recent);
   }
 
   // ---------- save ----------
@@ -113,7 +128,6 @@ export function report(app, { id } = {}) {
     dateNote.hidden = !dateNote.textContent;
 
     for (const [mode, el] of Object.entries(panels)) el.hidden = mode !== form.mode;
-    for (const f of [start, end]) f.sync();
     let v = evaluate(form);
     // Rounding down to nothing would erase the session, so that choice is closed.
     const o = v?.converted ? roundingOptions(v.minutes) : null;
@@ -125,7 +139,7 @@ export function report(app, { id } = {}) {
     const bad = missing();
     save.textContent = old ? 'שמירת השינויים' : v && !bad ? `הוספת ${academicPhrase(v.hours)}` : 'הוספת הדיווח';
     if (v) {
-      const rest = old ? { ...state, reports: state.reports.filter(r => r !== old) } : state, t = totals({ ...rest, reports: [...rest.reports, { hours: v.hours }] });
+      const t = totals({ ...into(), reports: [...others(), { hours: v.hours }] });
       after.textContent = `${old ? 'אחרי השינוי' : 'אחרי הדיווח'}: ${num(t.done)} מתוך ${num(t.goal)}`;
     }
     after.hidden = !v;
@@ -135,19 +149,20 @@ export function report(app, { id } = {}) {
 
   async function submit(e) {
     e.preventDefault();
+    start.settle(); end.settle();                                       // the save button does not take the focus on iPhone
     const bad = missing();
     if (bad) { tried = true; refresh(); bad[1].focus(); bad[1].scrollIntoView({ block: 'center' }); return; }
     const v = evaluate(form), window = form.mode === 'window';
     const data = { date: chosenDate(), mode: form.mode, hours: v.hours, minutes: v.converted ? v.minutes : null, rounding: v.converted ? form.rounding : 'none', start: window ? form.start : null, end: window ? form.end : null, place: form.place, subject: form.subject, notes: form.notes };
     document.activeElement?.blur();
     if (old) {
-      if (!app.attempt(() => app.store.update(old.id, data))) return;
+      if (!app.attempt(() => store.update(old.id, data, chosen))) return;
       app.guard = null; app.lit.add(old.id);
       app.back();
-      toast('הדיווח עודכן.');
+      toast(chosen === origin.id ? 'הדיווח עודכן.' : `הדיווח עבר אל: ${named(into().name)}`);
       return;
     }
-    const before = totals(state), added = app.attempt(() => app.store.add(data));
+    const before = totals(into()), added = app.attempt(() => store.add(data, chosen));
     if (!added) return;
     app.guard = null; app.lit.add(added.id); app.holdBack = added.id;
     await app.home();
@@ -155,17 +170,17 @@ export function report(app, { id } = {}) {
   }
 
   function remove() {
-    const gone = app.attempt(() => app.store.remove(old.id));
+    const gone = app.attempt(() => store.remove(old.id));
     if (!gone) return;
     app.guard = null;
     app.back();
-    toast('הדיווח נמחק.', { action: 'ביטול', onAction: () => { app.lit.add(old.id); app.attempt(() => app.store.restore(gone)); } });
+    toast('הדיווח נמחק.', { action: 'ביטול', onAction: () => { app.lit.add(old.id); app.attempt(() => store.restore(gone)); } });
   }
 
   const el = h('section', { class: 'leaf task' },
     h('header', { class: 'bar' }, h('button', { type: 'button', class: 'icon-btn', 'aria-label': 'חזרה', onclick: () => app.back() }, icon('back', 26)),
       h('h1', { tabindex: -1 }, old ? 'עריכת דיווח' : 'דיווח חדש'), h('span', { class: 'icon-btn' })),
-    h('form', { novalidate: true, onsubmit: submit }, when, amount, rounding, details,
+    h('form', { novalidate: true, onsubmit: submit }, which, when, amount, rounding, details,
       old && h('div', { class: 'danger-zone' }, h('button', { type: 'button', class: 'btn', onclick: remove }, icon('trash', 22), 'מחיקת הדיווח')),
       h('div', { class: 'save-bar' }, problem, after, save)));
   refresh();
@@ -202,13 +217,3 @@ function stepper({ label, value, step, onInput, carry }) {
     h('button', { type: 'button', 'aria-label': `פחות ${label}`, onclick: () => nudge(-1) }, icon('minus', 26)), input,
     h('button', { type: 'button', 'aria-label': `עוד ${label}`, onclick: () => nudge(1) }, icon('plus', 26))) };
 }
-
-function timeField(label, value, onInput) {
-  const id = uid('time');
-  const input = h('input', { id, class: 'input time', type: 'time', value, oninput: () => onInput(input.value) });
-  const box = h('div', { class: 'picker', 'data-hint': 'בחירת שעה' }, input);
-  return { input, sync: () => box.classList.toggle('is-empty', !input.value), el: h('div', {}, h('label', { class: 'field-label', for: id }, label), box) };
-}
-
-/** An empty field starts on the right, like the rest of the form. */
-const dirDefault = input => { input.dir = input.value ? 'auto' : 'rtl'; };

@@ -24,6 +24,26 @@ export function parseTime(text) {
   return m ? Number(m[1]) * 60 + Number(m[2]) : null;
 }
 
+/**
+ * What was typed into the hours box of a 24-hour time. `rest` belongs in the minutes box, and null means that
+ * another digit may still come: "1" can turn into 16, but "9" can only be nine o'clock.
+ */
+export function typedHours(text) {
+  const split = /^\D*(\d{1,2})\D+(\d*)/.exec(text), d = String(text).replace(/\D/g, '');
+  if (split && Number(split[1]) <= 24) return { hours: Number(split[1]) === 24 ? '00' : split[1].padStart(2, '0'), rest: split[2] };
+  if (d.length < 2) return d > '2' ? { hours: `0${d}`, rest: '' } : { hours: d, rest: null };
+  const two = Number(d.slice(0, 2));
+  if (two > 24) return { hours: `0${d[0]}`, rest: d.slice(1) };
+  return { hours: two === 24 ? '00' : d.slice(0, 2), rest: d.slice(2) };              // midnight is also written 24:00
+}
+
+/** The same for the minutes box, where `full` says that no more digits can follow. */
+export function typedMinutes(text) {
+  const d = String(text).replace(/\D/g, '');
+  if (d.length < 2) return d > '5' ? { minutes: `0${d}`, full: true } : { minutes: d, full: false };
+  return { minutes: Number(d.slice(0, 2)) < 60 ? d.slice(0, 2) : `0${d[0]}`, full: true };
+}
+
 /** Length of a time window. An end before the start means the session ran past midnight. */
 export function windowMinutes(start, end) {
   const a = parseTime(start), b = parseTime(end);
@@ -95,6 +115,8 @@ export function num(n) {
 
 /** "שעה אקדמית אחת", "7 שעות אקדמיות". */
 export const academicPhrase = n => (num(n) === '1' ? 'שעה אקדמית אחת' : `${num(n)} שעות אקדמיות`);
+
+export const reportCount = n => (n === 1 ? 'דיווח אחד' : `${num(n)} דיווחים`);
 
 /** Regular clock time in words: 90 is "שעה וחצי", 89 is "שעה ו־29 דקות". */
 export function durationPhrase(minutes) {

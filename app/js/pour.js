@@ -15,7 +15,7 @@ const smooth = k => k * k * (3 - 2 * k);
 const out = k => 1 - (1 - k) ** 3;
 
 export async function pour(app, added, before) {
-  const state = app.store.state, after = totals(state), pop = population(state);
+  const state = app.store.counter, after = totals(state), pop = population(state);
   const species = pop.fish.find(f => f.key === added.id)?.species ?? 0;
   const newLevel = levelOf(after.done, pop.marks) > levelOf(before.done, pop.marks);
   const finished = after.reached && !before.reached, first = before.done <= 0;

@@ -36,3 +36,9 @@ test('dates', () => {
   for (let d = '2026-01-01'; d < '2027-01-01'; d = H.shiftDay(d, 1)) assert.equal(H.shiftDay(H.shiftDay(d, 1), -1), d);
 });
 test('rounding is mentioned only when it changed the number', () => { assert.equal(H.roundingNote({ hours: 2, minutes: 89 }), 'עוגל למעלה'); assert.equal(H.roundingNote({ hours: 1, minutes: 89 }), 'עוגל למטה'); assert.equal(H.roundingNote({ hours: 4, minutes: 180 }), ''); assert.equal(H.roundingNote({ hours: 2, minutes: null }), ''); assert.equal(H.roundingNote({ hours: H.toAcademic(89), minutes: 89 }), ''); });
+test('typing a time in 24-hour form', () => {
+  const hours = t => { const v = H.typedHours(t); return `${v.hours}|${v.rest}`; }, minutes = t => { const v = H.typedMinutes(t); return `${v.minutes}|${v.full}`; };
+  for (const [typed, want] of [['', '|null'], ['0', '0|null'], ['1', '1|null'], ['2', '2|null'], ['3', '03|'], ['9', '09|'], ['00', '00|'], ['11', '11|'], ['19', '19|'], ['23', '23|'], ['24', '00|'], ['25', '02|5'], ['1:', '01|'], ['1129', '11|29'], ['11:29', '11|29'], ['9:05', '09|05'], ['1:30', '01|30'], ['24:00', '00|00'], ['930', '09|30'], [' 16.45 ', '16|45'], ['ab', '|null']]) assert.equal(hours(typed), want, `hours: ${typed}`);
+  for (const [typed, want] of [['', '|false'], ['0', '0|false'], ['5', '5|false'], ['6', '06|true'], ['00', '00|true'], ['29', '29|true'], ['59', '59|true'], ['60', '06|true'], ['305', '30|true'], ['x', '|false']]) assert.equal(minutes(typed), want, `minutes: ${typed}`);
+  for (let h = 0; h < 24; h++) assert.notEqual(H.parseTime(`${H.typedHours(String(h).padStart(2, '0')).hours}:00`), null);
+});

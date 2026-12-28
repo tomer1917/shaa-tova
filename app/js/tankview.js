@@ -82,10 +82,13 @@ export class TankView {
     this.labels();
   }
 
-  /** On a short tank only every other tab keeps its number. The goal always does. */
+  /** On a short tank only every second or third tab keeps its number. The goal always does. */
   labels() {
-    const n = this.marks.length, tight = ((ZERO - TOP) * this.tank.h) / n < 13.5;
-    for (const layer of [this.pale, this.full]) [...layer.children].forEach((tab, i) => { tab.firstChild.hidden = tight && (n - 1 - i) % 2 === 1; });
+    const n = this.marks.length, each = Math.ceil((13.5 * n) / ((ZERO - TOP) * this.tank.h));
+    for (const layer of [this.pale, this.full]) {
+      layer.classList.toggle('is-tight', each > 1);
+      [...layer.children].forEach((tab, i) => { tab.firstChild.hidden = (n - 1 - i) % each !== 0; });
+    }
   }
 
   /** Moves the color on the index tabs together with the water. */

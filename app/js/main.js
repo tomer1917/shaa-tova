@@ -1,9 +1,10 @@
 // Start-up and navigation. Every view is a function that returns { el, board, tabs, leave }.
 import { Store, KEY } from './store.js';
-import { h, toast, confirmBox } from './ui.js';
+import { h, toast, say, named, confirmBox } from './ui.js';
+import { totals, num, academicPhrase } from './hours.js';
 import { TankView } from './tankview.js';
 import { isIOS, isStandalone, recordInAddress, unpackRecord, cleanAddress, keepData } from './platform.js';
-import { welcome } from './welcome.js';
+import { welcome, another } from './welcome.js';
 import { home } from './home.js';
 import { report } from './report.js';
 import { historyView } from './history.js';
@@ -11,7 +12,7 @@ import { exportView } from './export.js';
 import { settings } from './settings.js';
 import { install } from './install.js';
 
-const VIEWS = { home, report, history: historyView, export: exportView, settings, install };
+const VIEWS = { home, report, history: historyView, export: exportView, settings, another, install };
 const TABS = [['home', 'ראשי', 'var(--yellow)', 'var(--ink)'], ['history', 'היסטוריה', 'var(--blue)', '#fff'], ['export', 'ייצוא', 'var(--teal)', '#fff']];
 const isTab = name => TABS.some(([id]) => id === name);
 const GONE = KEY + ':wiped';
@@ -91,6 +92,18 @@ class App {
     this.route = { view: next.view, params: next.params, depth: next.depth };
     this.render(this.arrived ? {} : { place: next });
     this.arrived?.(); this.arrived = null;
+  }
+
+  /** Shows another volunteering, in every part of the app at once. */
+  choose(id, { keys = false } = {}) {
+    const { live } = this.current;
+    this.switching = true;                      // the water travels to its new level instead of jumping there
+    this.store.select(id);                      // live views draw themselves again
+    if (!live) this.render({ keepScroll: true });
+    this.switching = false;
+    if (keys) document.querySelector('.drop-pick')?.focus({ preventScroll: true });
+    const { counter } = this.store, t = totals(counter);
+    say(`${named(counter.name)}: ${num(t.done)} מתוך ${academicPhrase(t.goal)}`);
   }
 
   // ---------- drawing ----------

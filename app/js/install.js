@@ -47,7 +47,7 @@ export function install(app, { first = false } = {}) {
     if (gone) return;
     if (packed.length > 60000) { toast('יש הרבה דיווחים. כדאי לשמור קובץ גיבוי בהגדרות ולשחזר אותו באפליקציה.', { ms: 12000 }); return; }
     history.replaceState(app.route, '', addressWith(packed));
-    el.querySelector('.carry').hidden = !app.store.state.reports.length && !app.store.state.initial;
+    el.querySelector('.carry').hidden = app.store.state.counters.every(c => !c.reports.length && !c.initial);
   };
   const stop = onPromptChange(refresh);
   refresh();
